@@ -1,0 +1,551 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Ethio Bingo Mini App</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --card-2: #273549;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --green: #16a34a;
+      --green-dark: #15803d;
+      --blue: #2563eb;
+      --blue-dark: #1d4ed8;
+      --amber: #f59e0b;
+      --red: #ef4444;
+      --border: rgba(255,255,255,0.1);
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding-bottom: 76px;
+    }
+    .app { max-width: 540px; margin: 0 auto; padding: 14px; }
+    .topbar {
+      display: flex; justify-content: space-between; align-items: center;
+      background: var(--card); padding: 12px 14px; border-radius: 14px;
+      border: 1px solid var(--border); margin-bottom: 12px;
+    }
+    .brand { font-weight: 800; font-size: 1.05rem; }
+    .badge {
+      font-size: 0.75rem; padding: 4px 9px; border-radius: 999px;
+      background: rgba(34,197,94,0.16); color: #86efac; font-weight: 700;
+    }
+    .panel {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 16px; padding: 14px; margin-bottom: 12px;
+    }
+    .stats-grid {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 10px 0;
+    }
+    .stat {
+      background: var(--card-2); padding: 10px; border-radius: 12px; text-align: center;
+    }
+    .stat-label { font-size: 0.72rem; color: var(--muted); }
+    .stat-val { font-size: 1rem; font-weight: 800; margin-top: 2px; }
+    .btn-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
+    button {
+      border: none; border-radius: 12px; padding: 12px 14px;
+      font-weight: 700; font-size: 0.92rem; color: #fff; cursor: pointer;
+    }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-green { background: var(--green); }
+    .btn-green:active { background: var(--green-dark); }
+    .btn-blue { background: var(--blue); }
+    .btn-blue:active { background: var(--blue-dark); }
+    .btn-amber { background: var(--amber); color: #111827; }
+    .btn-red { background: var(--red); }
+    .btn-ghost { background: var(--card-2); color: var(--text); }
+
+    .cards-grid {
+      display: grid; grid-template-columns: repeat(8, 1fr); gap: 5px;
+      max-height: 250px; overflow-y: auto; padding: 4px;
+    }
+    .num-btn {
+      padding: 8px 0; border-radius: 8px; font-size: 0.78rem;
+      background: var(--card-2); color: var(--text);
+    }
+    .num-btn.selected { background: var(--green); color: #fff; }
+    .num-btn.taken { background: #334155; color: #64748b; }
+
+    .bingo-layout { display: grid; grid-template-columns: 1.05fr 1fr; gap: 10px; }
+    .draw-board {
+      display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px;
+      background: var(--card-2); padding: 8px; border-radius: 12px;
+    }
+    .ball {
+      aspect-ratio: 1; display: flex; align-items: center; justify-content: center;
+      border-radius: 7px; font-size: 0.72rem; font-weight: 700;
+      background: #0f172a; color: #64748b;
+    }
+    .ball.called { background: var(--blue); color: #fff; }
+    .ball.latest { background: var(--amber); color: #111; }
+
+    .card-5x5 {
+      display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px;
+      margin-top: 8px;
+    }
+    .cell {
+      aspect-ratio: 1; display: flex; align-items: center; justify-content: center;
+      border-radius: 7px; font-size: 0.8rem; font-weight: 700;
+      background: var(--card-2); border: 1px solid var(--border);
+    }
+    .cell.marked { background: var(--green); color: #fff; }
+    .cell.free { background: rgba(245,158,11,0.22); color: #fcd34d; }
+
+    .bottom-nav {
+      position: fixed; bottom: 0; left: 0; right: 0;
+      background: var(--card); border-top: 1px solid var(--border);
+      display: grid; grid-template-columns: repeat(4, 1fr); padding: 6px;
+      z-index: 20;
+    }
+    .nav-btn {
+      background: transparent; color: var(--muted); padding: 8px 4px;
+      font-size: 0.76rem; border-radius: 10px;
+    }
+    .nav-btn.active { background: var(--card-2); color: #fff; }
+    .muted { color: var(--muted); font-size: 0.85rem; }
+    .hidden { display: none !important; }
+    input {
+      width: 100%; padding: 10px 12px; border-radius: 10px;
+      border: 1px solid var(--border); background: var(--card-2);
+      color: #fff; margin: 8px 0;
+    }
+    .msg {
+      margin-top: 8px; padding: 10px 12px; border-radius: 10px;
+      background: rgba(37,99,235,0.18); font-size: 0.85rem;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="topbar">
+      <div>
+        <div class="brand">🎲 Ethio Bingo</div>
+        <div class="muted" id="userLabel">Player</div>
+      </div>
+      <div class="badge" id="modeBadge">Ready</div>
+    </div>
+
+    <!-- TAB 1: GAME -->
+    <div id="tab-game">
+      <!-- Screen 1: Welcome / Stake -->
+      <div class="panel" id="screen-welcome">
+        <h3 style="margin:0 0 6px;">Welcome to Ethio Bingo</h3>
+        <div class="muted">Min 5 players • 20% Commission • 80% Winner Derash</div>
+        <div class="stats-grid">
+          <div class="stat">
+            <div class="stat-label">Balance</div>
+            <div class="stat-val" id="balWelcome">0.00 ETB</div>
+          </div>
+          <div class="stat">
+            <div class="stat-label">5 ETB Derash</div>
+            <div class="stat-val">20 ETB</div>
+          </div>
+          <div class="stat">
+            <div class="stat-label">10 ETB Derash</div>
+            <div class="stat-val">40 ETB</div>
+          </div>
+        </div>
+        <div class="btn-row">
+          <button class="btn-green" onclick="chooseStake(5)">▶ Play 5 ETB</button>
+          <button class="btn-blue" onclick="chooseStake(10)">▶ Play 10 ETB</button>
+        </div>
+      </div>
+
+      <!-- Screen 2: Card Selection (1-96) -->
+      <div class="panel hidden" id="screen-cards">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <strong id="roomTitle">Room (5 ETB)</strong>
+          <button class="btn-ghost" style="padding:6px 10px; font-size:0.78rem;" onclick="backToWelcome()">← Change Stake</button>
+        </div>
+        <div class="stats-grid">
+          <div class="stat">
+            <div class="stat-label">Players</div>
+            <div class="stat-val" id="playerCount">4 / 5+</div>
+          </div>
+          <div class="stat">
+            <div class="stat-label">Derash (80%)</div>
+            <div class="stat-val" id="derashPreview">20 ETB</div>
+          </div>
+          <div class="stat">
+            <div class="stat-label">Commission (20%)</div>
+            <div class="stat-val" id="commPreview">5 ETB</div>
+          </div>
+        </div>
+        <div class="muted" style="margin-bottom:6px;">Select a card number (1–96):</div>
+        <div class="cards-grid" id="cardsGrid"></div>
+        <div class="btn-row">
+          <button class="btn-green" id="confirmCardBtn" onclick="confirmCard()" disabled>🎟 Confirm Card</button>
+          <button class="btn-amber" id="startRoundBtn" onclick="startRound()" disabled>⚡ Start Round</button>
+        </div>
+      </div>
+
+      <!-- Screen 3: Live Bingo -->
+      <div class="panel hidden" id="screen-live">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+          <div>
+            <div class="muted">Called Number</div>
+            <div style="font-size:1.5rem; font-weight:900;" id="currentBall">--</div>
+          </div>
+          <div style="text-align:right;">
+            <div class="muted">Round Derash</div>
+            <div style="font-size:1.1rem; font-weight:800; color:#86efac;" id="liveDerash">0 ETB</div>
+          </div>
+        </div>
+
+        <div class="bingo-layout">
+          <div>
+            <div class="muted" style="margin-bottom:4px;">Draw Board (1–75)</div>
+            <div class="draw-board" id="drawBoard"></div>
+          </div>
+          <div>
+            <div class="muted">My Card #<span id="myCardNum">-</span></div>
+            <div class="card-5x5" id="myCardGrid"></div>
+          </div>
+        </div>
+
+        <div class="btn-row">
+          <button class="btn-blue" id="drawBtn" onclick="drawNumber()">🎲 Draw Number</button>
+          <button class="btn-green" onclick="claimBingo()">🏆 BINGO!</button>
+        </div>
+      </div>
+
+      <div class="msg hidden" id="gameMsg"></div>
+    </div>
+
+    <!-- TAB 2: HISTORY -->
+    <div class="panel hidden" id="tab-history">
+      <h3 style="margin-top:0;">Recent Rounds</h3>
+      <div id="historyList" class="muted">No rounds played yet.</div>
+    </div>
+
+    <!-- TAB 3: WALLET -->
+    <div class="panel hidden" id="tab-wallet">
+      <h3 style="margin-top:0;">Wallet & Withdrawal</h3>
+      <div class="stats-grid" style="grid-template-columns: 1fr 1fr;">
+        <div class="stat">
+          <div class="stat-label">Current Balance</div>
+          <div class="stat-val" id="walletBal">0.00 ETB</div>
+        </div>
+        <div class="stat">
+          <div class="stat-label">Min Remaining</div>
+          <div class="stat-val">5.00 ETB</div>
+        </div>
+      </div>
+      <div class="muted">You must leave at least 5.00 ETB in your balance after withdrawal.</div>
+      <input type="number" id="withdrawAmount" placeholder="Amount to withdraw (ETB)" min="1" step="0.5" />
+      <button class="btn-green" style="width:100%;" onclick="withdrawBalance()">💸 Withdraw</button>
+      <div class="msg hidden" id="walletMsg"></div>
+    </div>
+
+    <!-- TAB 4: PROFILE / ADMIN -->
+    <div class="panel hidden" id="tab-profile">
+      <h3 style="margin-top:0;">Profile & Admin Commission (20%)</h3>
+      <div class="stats-grid">
+        <div class="stat">
+          <div class="stat-label">5 ETB Comm</div>
+          <div class="stat-val" id="comm5">0.00 ETB</div>
+        </div>
+        <div class="stat">
+          <div class="stat-label">10 ETB Comm</div>
+          <div class="stat-val" id="comm10">0.00 ETB</div>
+        </div>
+        <div class="stat">
+          <div class="stat-label">Total Comm</div>
+          <div class="stat-val" id="commTotal">0.00 ETB</div>
+        </div>
+      </div>
+      <div class="muted" id="profileInfo">Telegram ID: Guest</div>
+    </div>
+  </div>
+
+  <div class="bottom-nav">
+    <button class="nav-btn active" onclick="switchTab('game', this)">🎮 Game</button>
+    <button class="nav-btn" onclick="switchTab('history', this)">📜 History</button>
+    <button class="nav-btn" onclick="switchTab('wallet', this)">💰 Wallet</button>
+    <button class="nav-btn" onclick="switchTab('profile', this)">👤 Profile</button>
+  </div>
+
+  <script>
+    const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
+    if (tg) { tg.ready(); tg.expand(); }
+
+    const tgUser = tg && tg.initDataUnsafe && tg.initDataUnsafe.user ? tg.initDataUnsafe.user : null;
+    const state = {
+      userId: tgUser ? tgUser.id : 10001,
+      username: tgUser ? (tgUser.username || tgUser.first_name) : "DemoPlayer",
+      balance: 50.0,
+      stake: 5,
+      selectedCard: null,
+      confirmedCard: null,
+      cardGrid: [],
+      marked: new Set([12]), // index 12 is center FREE
+      botsCount: 4,
+      called: [],
+      roundActive: false,
+      comm5: 0,
+      comm10: 0,
+      history: []
+    };
+
+    const urlParams = new URLSearchParams(window.location.search);
+    const initialStake = Number(urlParams.get("stake"));
+    if (initialStake === 5 || initialStake === 10) {
+      state.stake = initialStake;
+    }
+
+    function showMsg(id, text) {
+      const el = document.getElementById(id);
+      el.textContent = text;
+      el.classList.remove("hidden");
+    }
+
+    function generate5x5(cardNum) {
+      const ranges = [[1,15],[16,30],[31,45],[46,60],[61,75]];
+      const cols = ranges.map(([min, max], cIdx) => {
+        const pool = [];
+        for (let n = min; n <= max; n++) pool.push(n);
+        for (let i = 0; i < 5; i++) {
+          const idx = (cardNum * 7 + cIdx * 13 + i * 3) % pool.length;
+          pool.push(pool.splice(idx, 1)[0]);
+        }
+        return pool.slice(0, 5);
+      });
+      const grid = [];
+      for (let r = 0; r < 5; r++) {
+        for (let c = 0; c < 5; c++) {
+          grid.push(r === 2 && c === 2 ? "FREE" : cols[c][r]);
+        }
+      }
+      return grid;
+    }
+
+    function renderAll() {
+      document.getElementById("userLabel").textContent = `@${state.username} (ID: ${state.userId})`;
+      document.getElementById("modeBadge").textContent = tg && tg.initData ? "Telegram Mini App" : "Standalone Mode";
+      document.getElementById("balWelcome").textContent = `${state.balance.toFixed(2)} ETB`;
+      document.getElementById("walletBal").textContent = `${state.balance.toFixed(2)} ETB`;
+      document.getElementById("comm5").textContent = `${state.comm5.toFixed(2)} ETB`;
+      document.getElementById("comm10").textContent = `${state.comm10.toFixed(2)} ETB`;
+      document.getElementById("commTotal").textContent = `${(state.comm5 + state.comm10).toFixed(2)} ETB`;
+      document.getElementById("profileInfo").textContent = `Player: ${state.username} | User ID: ${state.userId}`;
+    }
+
+    function chooseStake(stake) {
+      state.stake = stake;
+      state.selectedCard = null;
+      state.confirmedCard = null;
+      const totalPlayers = state.botsCount + (state.confirmedCard ? 1 : 0);
+      const pot = Math.max(5, totalPlayers) * stake;
+      const comm = pot * 0.20;
+      const derash = pot * 0.80;
+
+      document.getElementById("roomTitle").textContent = `Room (${stake} ETB Stake)`;
+      document.getElementById("playerCount").textContent = `${totalPlayers} / 5+`;
+      document.getElementById("derashPreview").textContent = `${derash.toFixed(0)} ETB`;
+      document.getElementById("commPreview").textContent = `${comm.toFixed(0)} ETB`;
+      document.getElementById("confirmCardBtn").textContent = `🎟 Confirm Card (${stake} ETB)`;
+      document.getElementById("confirmCardBtn").disabled = true;
+      document.getElementById("startRoundBtn").disabled = true;
+
+      const gridEl = document.getElementById("cardsGrid");
+      gridEl.innerHTML = "";
+      for (let i = 1; i <= 96; i++) {
+        const b = document.createElement("button");
+        b.className = "num-btn";
+        b.textContent = i;
+        b.onclick = () => {
+          document.querySelectorAll(".num-btn").forEach(x => x.classList.remove("selected"));
+          b.classList.add("selected");
+          state.selectedCard = i;
+          document.getElementById("confirmCardBtn").disabled = false;
+        };
+        gridEl.appendChild(b);
+      }
+
+      document.getElementById("screen-welcome").classList.add("hidden");
+      document.getElementById("screen-cards").classList.remove("hidden");
+      document.getElementById("screen-live").classList.add("hidden");
+    }
+
+    function backToWelcome() {
+      document.getElementById("screen-cards").classList.add("hidden");
+      document.getElementById("screen-live").classList.add("hidden");
+      document.getElementById("screen-welcome").classList.remove("hidden");
+    }
+
+    function confirmCard() {
+      if (!state.selectedCard) return;
+      if (state.balance < state.stake) {
+        showMsg("gameMsg", `Insufficient balance for ${state.stake} ETB stake.`);
+        return;
+      }
+      state.balance -= state.stake;
+      state.confirmedCard = state.selectedCard;
+      state.cardGrid = generate5x5(state.confirmedCard);
+      state.marked = new Set([12]);
+
+      const players = state.botsCount + 1;
+      document.getElementById("playerCount").textContent = `${players} / 5+`;
+      document.getElementById("confirmCardBtn").disabled = true;
+      document.getElementById("startRoundBtn").disabled = players < 5;
+      renderAll();
+      showMsg("gameMsg", `Card #${state.confirmedCard} confirmed (${state.stake} ETB deducted). Ready to start!`);
+    }
+
+    function startRound() {
+      const players = state.botsCount + (state.confirmedCard ? 1 : 0);
+      if (players < 5) {
+        showMsg("gameMsg", "At least 5 players are required to start.");
+        return;
+      }
+      const pot = players * state.stake;
+      const comm = pot * 0.20;
+      const derash = pot * 0.80;
+
+      if (state.stake === 5) state.comm5 += comm;
+      if (state.stake === 10) state.comm10 += comm;
+
+      state.called = [];
+      state.roundActive = true;
+      document.getElementById("currentBall").textContent = "--";
+      document.getElementById("liveDerash").textContent = `${derash.toFixed(2)} ETB`;
+      document.getElementById("myCardNum").textContent = state.confirmedCard || "-";
+      document.getElementById("drawBtn").disabled = false;
+
+      buildDrawBoard();
+      renderMyCard();
+      renderAll();
+
+      document.getElementById("screen-cards").classList.add("hidden");
+      document.getElementById("screen-live").classList.remove("hidden");
+      showMsg("gameMsg", `Round started! Derash pool: ${derash.toFixed(2)} ETB.`);
+    }
+
+    function buildDrawBoard() {
+      const el = document.getElementById("drawBoard");
+      el.innerHTML = "";
+      for (let n = 1; n <= 75; n++) {
+        const d = document.createElement("div");
+        d.className = "ball";
+        d.id = `ball-${n}`;
+        d.textContent = n;
+        el.appendChild(d);
+      }
+    }
+
+    function renderMyCard() {
+      const el = document.getElementById("myCardGrid");
+      el.innerHTML = "";
+      state.cardGrid.forEach((val, idx) => {
+        const c = document.createElement("div");
+        c.className = "cell" + (val === "FREE" ? " free marked" : (state.marked.has(idx) ? " marked" : ""));
+        c.textContent = val;
+        c.onclick = () => {
+          if (val === "FREE") return;
+          if (state.marked.has(idx)) state.marked.delete(idx);
+          else state.marked.add(idx);
+          renderMyCard();
+        };
+        el.appendChild(c);
+      });
+    }
+
+    function drawNumber() {
+      if (!state.roundActive || state.called.length >= 75) return;
+      const remaining = [];
+      for (let n = 1; n <= 75; n++) {
+        if (!state.called.includes(n)) remaining.push(n);
+      }
+      const next = remaining[Math.floor(Math.random() * remaining.length)];
+      state.called.push(next);
+
+      document.querySelectorAll(".ball").forEach(b => b.classList.remove("latest"));
+      const ballEl = document.getElementById(`ball-${next}`);
+      if (ballEl) {
+        ballEl.classList.add("called", "latest");
+      }
+      document.getElementById("currentBall").textContent = next;
+
+      // Auto-mark matching number on player card for smooth play
+      state.cardGrid.forEach((val, idx) => {
+        if (val === next) state.marked.add(idx);
+      });
+      renderMyCard();
+    }
+
+    function hasWinningLine() {
+      const m = state.marked;
+      const lines = [
+        [0,1,2,3,4],[5,6,7,8,9],[10,11,12,13,14],[15,16,17,18,19],[20,21,22,23,24],
+        [0,5,10,15,20],[1,6,11,16,21],[2,7,12,17,22],[3,8,13,18,23],[4,9,14,19,24],
+        [0,6,12,18,24],[4,8,12,16,20]
+      ];
+      return lines.some(line => line.every(idx => m.has(idx)));
+    }
+
+    function claimBingo() {
+      if (!state.roundActive) return;
+      if (!hasWinningLine()) {
+        showMsg("gameMsg", "No complete row, column, or diagonal yet! Keep drawing.");
+        return;
+      }
+      const players = state.botsCount + (state.confirmedCard ? 1 : 0);
+      const derash = players * state.stake * 0.80;
+      state.balance += derash;
+      state.roundActive = false;
+      document.getElementById("drawBtn").disabled = true;
+
+      state.history.unshift(`${state.stake} ETB Room — Won ${derash.toFixed(2)} ETB (Card #${state.confirmedCard})`);
+      renderHistory();
+      renderAll();
+      showMsg("gameMsg", `🏆 BINGO! You won ${derash.toFixed(2)} ETB Derash!`);
+    }
+
+    function renderHistory() {
+      const el = document.getElementById("historyList");
+      if (!state.history.length) {
+        el.textContent = "No rounds played yet.";
+        return;
+      }
+      el.innerHTML = state.history.map(item => `<div style="padding:8px 0; border-bottom:1px solid var(--border);">${item}</div>`).join("");
+    }
+
+    function withdrawBalance() {
+      const amt = parseFloat(document.getElementById("withdrawAmount").value);
+      if (isNaN(amt) || amt <= 0) {
+        showMsg("walletMsg", "Enter a valid withdrawal amount.");
+        return;
+      }
+      if (state.balance - amt < 5) {
+        showMsg("walletMsg", "Withdrawal denied: at least 5.00 ETB must remain in your balance.");
+        return;
+      }
+      state.balance -= amt;
+      document.getElementById("withdrawAmount").value = "";
+      renderAll();
+      showMsg("walletMsg", `Withdrew ${amt.toFixed(2)} ETB. Remaining balance: ${state.balance.toFixed(2)} ETB.`);
+    }
+
+    function switchTab(tabName, btn) {
+      ["game", "history", "wallet", "profile"].forEach(t => {
+        document.getElementById(`tab-${t}`).classList.add("hidden");
+      });
+      document.getElementById(`tab-${tabName}`).classList.remove("hidden");
+      document.querySelectorAll(".nav-btn").forEach(b => b.classList.remove("active"));
+      if (btn) btn.classList.add("active");
+    }
+
+    renderAll();
+  </script>
+</body>
+</html>
